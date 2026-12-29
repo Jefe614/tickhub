@@ -1,0 +1,12 @@
+.app { max-width: 720px; margin: 2rem auto; padding: 0 1rem; font-family: system-ui, sans-serif; }
+header { display: flex; justify-content: space-between; align-items: center; }
+.login { display: flex; gap: .5rem; margin: 1rem 0; }
+.msg { padding: .6rem .8rem; background: #eef3f8; border-radius: 6px; color: #1f3a5f; }
+.matches { list-style: none; padding: 0; display: grid; gap: .5rem; }
+.matches button { width: 100%; text-align: left; padding: .7rem; cursor: pointer; }
+.matches small { display: block; opacity: .7; }
+.matches .active { outline: 2px solid #2a7f8e; }
+.seats { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: .4rem; }
+.seat { padding: .5rem 0; cursor: pointer; border: 1px solid #2a7f8e; background: #fff; border-radius: 4px; }
+.seat.sold { background: #ccc; border-color: #ccc; cursor: not-allowed; }
+.hint { opacity: .7; }
