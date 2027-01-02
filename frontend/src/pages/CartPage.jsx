@@ -2,6 +2,7 @@ import { ArrowLeft, CalendarDays, Clock3, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useCart } from '../context/CartContext.jsx'
 import { api } from '../lib/api.js'
 
 function formatPrice(value) {
@@ -33,11 +34,14 @@ function formatTimeLeft(expiresAt, now) {
 
 export default function CartPage() {
   const { token, signOut } = useAuth()
+  const { refreshCartCount } = useCart()
   const [cart, setCart] = useState({ items: [], total: '0.00' })
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busyHoldId, setBusyHoldId] = useState(null)
+  const [checkoutPending, setCheckoutPending] = useState(false)
+  const [checkoutResult, setCheckoutResult] = useState(null)
   const [now, setNow] = useState(() => Date.now())
 
   const fetchCart = useCallback(() => api('/cart/', { token }), [token])
@@ -81,7 +85,7 @@ export default function CartPage() {
     if (!expiredIds) return
     let active = true
     fetchCart()
-      .then(({ response, data }) => {
+      .then(async ({ response, data }) => {
         if (!active) return
         if (response.status === 401) {
           signOut()
@@ -89,13 +93,14 @@ export default function CartPage() {
         }
         if (!response.ok) throw new Error('Could not refresh your cart.')
         setCart(data)
+        await refreshCartCount()
         setNotice('A reservation expired and its tickets are no longer held.')
       })
       .catch((loadError) => {
         if (active) setError(loadError.message || 'Could not refresh your cart.')
       })
     return () => { active = false }
-  }, [expiredIds, fetchCart, signOut])
+  }, [expiredIds, fetchCart, refreshCartCount, signOut])
 
   async function releaseHold(holdId) {
     setBusyHoldId(holdId)
@@ -114,11 +119,46 @@ export default function CartPage() {
         ...current,
         items: current.items.filter((item) => item.id !== holdId),
       }))
+      await refreshCartCount()
       setNotice('Reservation removed. The tickets are available again.')
     } catch (releaseError) {
       setError(releaseError.message || 'Could not remove this reservation.')
     } finally {
       setBusyHoldId(null)
+    }
+  }
+
+  async function confirmCheckout() {
+    setCheckoutPending(true)
+    setError('')
+    try {
+      const { response, data } = await api('/checkout/', {
+        token,
+        method: 'POST',
+        body: { hold_ids: activeItems.map((item) => item.id) },
+      })
+      if (response.status === 401) {
+        signOut()
+        return
+      }
+      if (!response.ok) {
+        if (response.status === 409) {
+          const refreshed = await fetchCart()
+          if (refreshed.response.ok) setCart(refreshed.data)
+        }
+        throw new Error(
+          data?.error
+            || data?.detail
+            || data?.hold_ids?.[0]
+            || 'Could not confirm your reservations.',
+        )
+      }
+      setCheckoutResult(data)
+      await refreshCartCount()
+    } catch (checkoutError) {
+      setError(checkoutError.message || 'Could not confirm your reservations.')
+    } finally {
+      setCheckoutPending(false)
     }
   }
 
@@ -135,6 +175,22 @@ export default function CartPage() {
   }
 
   const activeItems = cart.items.filter((item) => new Date(item.expires_at).getTime() > now)
+
+  if (checkoutResult) {
+    return (
+      <section className="cart-page page-width">
+        <div className="checkout-success">
+          <span className="eyebrow">ORDER CONFIRMED</span>
+          <h1>You&apos;re <em>all set.</em></h1>
+          <p>
+            {checkoutResult.orders.length} {checkoutResult.orders.length === 1 ? 'ticket is' : 'tickets are'} confirmed
+            {' '}for {formatPrice(checkoutResult.total)}. This demo checkout does not process a payment.
+          </p>
+          <Link to="/tickets" className="button button-dark">View my tickets</Link>
+        </div>
+      </section>
+    )
+  }
 
   return (
     <section className="cart-page page-width">
@@ -186,7 +242,7 @@ export default function CartPage() {
                   <button
                     className="cart-remove-button"
                     type="button"
-                    disabled={busyHoldId !== null}
+                    disabled={busyHoldId !== null || checkoutPending}
                     onClick={() => releaseHold(item.id)}
                   >
                     <Trash2 size={15} />{busyHoldId === item.id ? 'Releasing...' : 'Remove'}
@@ -198,8 +254,15 @@ export default function CartPage() {
 
           <aside className="cart-summary">
             <div className="cart-summary-total"><span>Reserved total</span><strong>{formatPrice(total)}</strong></div>
-            <p>Payment and order confirmation are the next step. Your reservations expire when the timer runs out.</p>
-            <div className="cart-checkout-next">Checkout will be added in the next step.</div>
+            <p>Your reservations expire when the timer runs out. This demo confirms orders without processing payment.</p>
+            <button
+              className="button button-dark"
+              type="button"
+              disabled={checkoutPending || busyHoldId !== null}
+              onClick={confirmCheckout}
+            >
+              {checkoutPending ? 'Confirming...' : 'Confirm tickets'}
+            </button>
           </aside>
         </>
       )}

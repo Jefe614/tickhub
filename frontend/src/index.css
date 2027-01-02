@@ -94,6 +94,28 @@
     @apply text-field;
   }
 
+  .main-nav > .nav-cart {
+    @apply relative inline-flex h-10 w-10 items-center justify-center rounded-full text-field transition-colors hover:bg-white;
+  }
+
+  .main-nav > .nav-cart.active {
+    @apply bg-[#edf3e6];
+  }
+
+  .cart-count-badge {
+    @apply absolute -right-1 -top-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-lime px-1 text-[9px] font-extrabold leading-none text-field-deep;
+  }
+
+  .cart-toast {
+    @apply fixed right-6 top-[104px] z-50 flex items-center gap-3 rounded-md border border-[#dce5d2] bg-white px-4 py-3 text-[11px] text-[#456442];
+    max-width: calc(100vw - 48px);
+    box-shadow: 0 12px 35px #102e251c;
+  }
+
+  .cart-toast svg { @apply shrink-0 text-[#78905b]; }
+  .cart-toast span { @apply flex-1; }
+  .cart-toast a { @apply whitespace-nowrap font-bold text-field underline underline-offset-2; }
+
   .nav-account {
     @apply inline-flex items-center gap-2 rounded-full border border-[#dfe3da] px-[15px] py-2.5 text-[11px] font-bold transition-colors hover:border-[#b7c1b6] hover:bg-white;
   }
@@ -563,7 +585,11 @@
   .ticket-card-main .eyebrow { @apply text-[8px] text-[#778777]; }
   .ticket-card h2 { @apply mb-2 mt-3 text-2xl font-bold leading-none tracking-[-.06em]; }
   .ticket-number { @apply text-[10px] text-[#8b948b]; }
+  .ticket-checkin-status { @apply mt-2 text-[9px] font-bold text-[#55704c]; }
+  .ticket-checkin-status.is-used { @apply text-[#a34c35]; }
   .ticket-card-stub { @apply relative flex flex-col items-center justify-center gap-1 border-l border-dashed border-[#d8ded2] bg-[#f7f9f2] text-[#647563]; }
+  .ticket-qr { @apply my-1 grid place-items-center rounded bg-white p-1; }
+  .ticket-qr svg { @apply block h-[88px] w-[88px]; }
   .ticket-card-stub::before,
   .ticket-card-stub::after { @apply absolute -left-[10px] h-[19px] w-[19px] rounded-full border border-[#e5e8df] bg-paper; content: ""; }
   .ticket-card-stub::before { @apply -top-[10px]; }
@@ -602,7 +628,13 @@
   .cart-summary-total strong { @apply text-[19px] font-bold text-field; }
   .cart-summary p { @apply m-0 text-[10px] leading-relaxed text-[#7d887e]; }
   .cart-summary .button { @apply w-full justify-center text-[10px]; }
-  .cart-checkout-next { @apply rounded-md bg-[#f2f5ee] px-4 py-3 text-center text-[10px] font-semibold text-[#6f7d6e]; }
+  .cart-summary .button:disabled { @apply cursor-wait opacity-60; }
+  .checkout-success { @apply mx-auto mt-10 grid max-w-[560px] justify-items-center gap-4 rounded-lg border border-[#e5e8df] bg-white p-8 text-center; }
+  .checkout-success .eyebrow { @apply text-[#768277]; }
+  .checkout-success h1 { @apply m-0 text-[42px] font-bold tracking-[-.07em] text-field; }
+  .checkout-success h1 em { @apply font-normal text-[#748454]; font-family: Georgia, serif; }
+  .checkout-success p { @apply m-0 text-xs leading-relaxed text-[#788078]; }
+  .checkout-success .button { @apply justify-center; }
   .ticket-quantity { @apply mb-4 mt-4 grid w-full gap-1.5 text-[10px] font-bold text-[#56665a]; }
   .ticket-quantity input { @apply h-10 w-full rounded border border-[#dfe3dc] bg-[#fcfcfa] px-3 text-[12px] text-ink; }
 
@@ -677,6 +709,23 @@
   .admin-panel-heading h2 { @apply m-0 flex items-center gap-2 text-[15px] font-bold tracking-[-.02em] text-[#23372b]; }
   .admin-panel-heading h2 > span { @apply rounded-full bg-[#f0f3ed] px-2 py-0.5 text-[9px] font-bold text-[#718074]; }
   .admin-panel-heading p { @apply mb-0 mt-1.5 text-[11px] text-[#879287]; }
+  .admin-checkin-panel { @apply mt-1; }
+  .admin-checkin-content { @apply grid gap-5 p-6; }
+  .admin-checkin-event { @apply grid max-w-[500px] gap-1.5 text-[11px] font-bold text-[#56665a]; }
+  .admin-checkin-event select,
+  .admin-checkin-form input { @apply h-10 w-full rounded-lg border border-[#e0e6de] bg-[#fbfcfa] px-3 text-[12px] font-medium text-[#26382d] outline-none focus:border-[#92a77b] focus:bg-white; }
+  .admin-checkin-actions { @apply grid items-end gap-5; grid-template-columns: minmax(0, 1fr) minmax(220px, .7fr); }
+  .admin-checkin-form { @apply grid gap-2; }
+  .admin-checkin-form label { @apply text-[11px] font-bold text-[#56665a]; }
+  .admin-checkin-form button { @apply mt-1 w-fit; }
+  .admin-checkin-camera { @apply grid content-start gap-2; }
+  .admin-checkin-camera p { @apply m-0 text-[10px] leading-relaxed text-[#879287]; }
+  .admin-checkin-reader { @apply mx-auto mt-3 w-full max-w-[520px] overflow-hidden rounded-xl border border-[#e7ebe5] bg-white p-3; }
+  .admin-checkin-result { @apply flex items-start gap-3 rounded-lg border px-4 py-3 text-[11px]; }
+  .admin-checkin-result.is-success { @apply border-[#dbe8cd] bg-[#f3f8e9] text-[#456442]; }
+  .admin-checkin-result.is-error { @apply border-[#f0d7cb] bg-[#fff9f6] text-[#8a4532]; }
+  .admin-checkin-result > svg { @apply mt-0.5 shrink-0; }
+  .admin-checkin-result p { @apply mb-0 mt-1 text-[10px] leading-relaxed; }
   .admin-text-link { @apply inline-flex shrink-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent text-[10px] font-bold text-[#54704f] hover:text-[#173b2f]; }
   .admin-panel-loading { @apply grid min-h-[230px] place-items-center text-[12px] text-[#8a968b]; }
   .admin-upcoming-list { @apply divide-y divide-[#eff1ed] px-5; }
@@ -783,7 +832,9 @@
   .main-nav { @apply absolute left-0 right-0 top-[66px] hidden flex-col items-stretch gap-0 border-t border-[#e3e5de] bg-paper px-[22px] pb-[18px] pt-2 shadow-xl; }
   .main-nav.is-open { @apply flex; }
   .main-nav > a:not(.nav-account) { @apply border-b border-[#e3e5de] px-0.5 py-[13px]; }
+  .main-nav > .nav-cart { @apply self-start border-b border-[#e3e5de] px-0.5 py-[13px]; }
   .nav-account { @apply mt-3 justify-center; }
+  .cart-toast { @apply left-5 right-5 top-[105px] max-w-none; }
   .page-width { width: min(calc(100% - 40px), 560px); }
   .hero { @apply min-h-[600px] grid-cols-1 px-7 pb-[63px] pt-[50px]; }
   .hero-copy { @apply self-start; }
@@ -857,6 +908,10 @@
   .tickets-heading h1 { @apply text-[47px]; }
   .ticket-card { @apply min-h-[150px] grid-cols-[1fr_130px]; }
   .ticket-card-main { @apply px-[15px] py-[18px]; }
+  .ticket-qr svg { @apply h-[78px] w-[78px]; }
+  .admin-checkin-content { @apply p-4; }
+  .admin-checkin-actions { @apply grid-cols-1; }
+  .admin-checkin-form button { @apply w-full; }
   .ticket-card h2 { @apply text-[19px]; }
   .ticket-card-stub { @apply p-2; }
   .ticket-date { @apply text-center text-[7px]; }

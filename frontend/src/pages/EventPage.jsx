@@ -1,8 +1,9 @@
-import { ArrowLeft, Armchair, CalendarDays, CheckCircle2, LoaderCircle, MapPin, ShieldCheck, Ticket } from 'lucide-react'
+import { ArrowLeft, Armchair, CalendarDays, CircleAlert, LoaderCircle, MapPin, ShieldCheck, Ticket } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import StadiumMap from '../components/StadiumMap.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useCart } from '../context/CartContext.jsx'
 import { api } from '../lib/api.js'
 
 function formatDate(value) {
@@ -25,6 +26,7 @@ export default function EventPage() {
   const { eventId } = useParams()
   const navigate = useNavigate()
   const { token, isAuthenticated, signOut } = useAuth()
+  const { refreshCartCount, showCartNotification } = useCart()
   const [event, setEvent] = useState(null)
   const [seats, setSeats] = useState([])
   const [status, setStatus] = useState('loading')
@@ -146,6 +148,7 @@ export default function EventPage() {
       setSeats(result.seats)
     }
     await refreshCart()
+    await refreshCartCount()
   }
 
   async function holdSeat(seat) {
@@ -158,7 +161,7 @@ export default function EventPage() {
     try {
       const { response, data } = await api(`/seats/${seat.id}/hold/`, { token, method: 'POST' })
       if (response.status === 201) {
-        setNotice({ type: 'success', text: 'Seat held for 10 minutes. Continue choosing or review your cart.' })
+        showCartNotification('Added to cart. Your seat is held for 10 minutes.')
         await refreshInventory()
       } else if (response.status === 409) {
         setNotice({ type: 'error', text: data?.error || 'That seat is no longer available.' })
@@ -192,7 +195,7 @@ export default function EventPage() {
         body: { quantity },
       })
       if (response.status === 201) {
-        setNotice({ type: 'success', text: `${quantity} ticket${quantity === 1 ? '' : 's'} held for 10 minutes. Continue browsing or review your cart.` })
+        showCartNotification(`Added ${quantity} ticket${quantity === 1 ? '' : 's'} to cart. Held for 10 minutes.`)
         await refreshInventory()
       } else if (response.status === 409) {
         setNotice({ type: 'error', text: data?.error || 'Not enough tickets are available.' })
@@ -250,7 +253,7 @@ export default function EventPage() {
           <div><span className="eyebrow">{reserved ? 'YOUR NIGHT, YOUR VIEW' : 'PICK YOUR WAY IN'}</span><h2>{reserved ? <>Pick your <em>seat.</em></> : <>Choose a <em>ticket.</em></>}</h2></div>
           {reserved && <div className="availability-pill"><span />{availableSeats} seats left</div>}
         </div>
-        {notice && <div className={`notice notice-${notice.type}`}><CheckCircle2 size={18} /><span>{notice.text}</span>{notice.type === 'success' && <Link to="/cart">Review cart</Link>}</div>}
+        {notice && <div className={`notice notice-${notice.type}`}><CircleAlert size={18} /><span>{notice.text}</span></div>}
 
         {!reserved ? (
           <div className="ticket-type-grid">

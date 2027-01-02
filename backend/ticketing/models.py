@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -135,6 +137,15 @@ class InventoryHold(models.Model):
 
 class Order(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    inventory_hold = models.ForeignKey(
+        InventoryHold,
+        related_name="orders",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+    )
+    ticket_code = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    checked_in_at = models.DateTimeField(null=True, blank=True)
     seat = models.ForeignKey(Seat, related_name="orders", null=True, blank=True, on_delete=models.CASCADE)
     ticket_type = models.ForeignKey(
         TicketType,

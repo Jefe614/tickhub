@@ -10,8 +10,10 @@ TickHub is a learning project for building an event ticketing system. It current
 - Optional event cover image uploads.
 - Token-based customer authentication and event ticket orders.
 - Ten-minute database-backed inventory holds, a customer cart view, and hold release.
+- Checkout confirmation that converts active holds into orders and safely returns the same orders on a retry.
+- Individual QR ticket codes and staff-only event check-in with duplicate-scan protection.
 
-Checkout and payment are not implemented yet. A cart hold reserves inventory temporarily; it is not a completed purchase.
+A cart hold reserves inventory temporarily; it is not a completed purchase until the customer confirms checkout. Checkout is currently a demo confirmation and does not process payments.
 
 ## Technology
 
@@ -106,12 +108,14 @@ Customer event routes:
 - `POST /api/seats/<seat_id>/hold/`
 - `POST /api/ticket-types/<ticket_type_id>/hold/` with `{"quantity": 2}`
 - `GET /api/cart/`
+- `POST /api/checkout/` with `{"hold_ids": [1, 2]}`
 - `DELETE /api/holds/<hold_id>/`
 - `POST /api/seats/<seat_id>/buy/`
 - `POST /api/ticket-types/<ticket_type_id>/buy/`
 - `GET /api/my-orders/`
+- `POST /api/admin/check-in/` with `{"ticket_code": "<uuid>", "event_id": 1}`
 
-Staff event and order routes are under `/api/admin/`. They require an authenticated staff user.
+Staff event, order, and check-in routes are under `/api/admin/`. They require an authenticated staff user. Customer ticket codes are unique, unguessable UUIDs; the check-in API scopes each code to the selected event and refuses repeat check-ins.
 
 ## Images and local data
 

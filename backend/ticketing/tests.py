@@ -339,6 +339,162 @@ class EventInventoryApiTests(APITestCase):
             1,
         )
 
+    def test_checkout_confirms_reserved_and_general_holds_and_is_idempotent(self):
+        reserved_event = Event.objects.create(
+            title="Reserved checkout show",
+            starts_at=timezone.now(),
+            seating_mode=Event.SeatingMode.RESERVED,
+            status=Event.Status.PUBLISHED,
+        )
+        seat = Seat.objects.create(
+            event=reserved_event,
+            level=Seat.Level.LOWER,
+            section="A",
+            row="01",
+            number=1,
+            price="700.00",
+        )
+        general_event = Event.objects.create(
+            title="General checkout show",
+            starts_at=timezone.now(),
+            seating_mode=Event.SeatingMode.GENERAL,
+            status=Event.Status.PUBLISHED,
+        )
+        ticket_type = TicketType.objects.create(
+            event=general_event,
+            name="Standard",
+            price="250.00",
+            capacity=2,
+        )
+        self.client.force_authenticate(user=self.customer)
+        seat_hold = self.client.post(f"/api/seats/{seat.id}/hold/")
+        general_hold = self.client.post(
+            f"/api/ticket-types/{ticket_type.id}/hold/",
+            {"quantity": 2},
+            format="json",
+        )
+        payload = {
+            "hold_ids": [seat_hold.data["id"], general_hold.data["id"]],
+        }
+
+        response = self.client.post("/api/checkout/", payload, format="json")
+
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(len(response.data["orders"]), 3)
+        self.assertEqual(response.data["total"], Decimal("1200.00"))
+        self.assertEqual(
+            Order.objects.filter(inventory_hold_id=seat_hold.data["id"]).count(),
+            1,
+        )
+        self.assertEqual(
+            Order.objects.filter(inventory_hold_id=general_hold.data["id"]).count(),
+            2,
+        )
+        self.assertEqual(
+            set(
+                InventoryHold.objects.filter(id__in=payload["hold_ids"])
+                .values_list("status", flat=True)
+            ),
+            {InventoryHold.Status.CONFIRMED},
+        )
+        seat.refresh_from_db()
+        self.assertTrue(seat.is_sold)
+        self.assertEqual(self.client.get("/api/cart/").data["items"], [])
+        self.assertEqual(len(self.client.get("/api/my-orders/").data), 3)
+
+        retry_response = self.client.post("/api/checkout/", payload, format="json")
+
+        self.assertEqual(retry_response.status_code, 200)
+        self.assertEqual(
+            [order["id"] for order in retry_response.data["orders"]],
+            [order["id"] for order in response.data["orders"]],
+        )
+        self.assertEqual(Order.objects.count(), 3)
+
+        second_user = get_user_model().objects.create_user(
+            username="second-checkout-customer",
+            password="test-password",
+        )
+        self.client.force_authenticate(user=second_user)
+        self.assertEqual(self.client.post(f"/api/seats/{seat.id}/buy/").status_code, 409)
+        self.assertEqual(
+            self.client.post(f"/api/ticket-types/{ticket_type.id}/buy/").status_code,
+            409,
+        )
+
+    def test_checkout_rejects_foreign_or_expired_holds_without_partial_orders(self):
+        event = Event.objects.create(
+            title="Checkout validation show",
+            starts_at=timezone.now(),
+            seating_mode=Event.SeatingMode.RESERVED,
+            status=Event.Status.PUBLISHED,
+        )
+        owned_seat = Seat.objects.create(
+            event=event,
+            level=Seat.Level.LOWER,
+            section="A",
+            row="01",
+            number=1,
+            price="500.00",
+        )
+        foreign_seat = Seat.objects.create(
+            event=event,
+            level=Seat.Level.LOWER,
+            section="A",
+            row="01",
+            number=2,
+            price="500.00",
+        )
+        second_user = get_user_model().objects.create_user(
+            username="foreign-hold-customer",
+            password="test-password",
+        )
+        self.client.force_authenticate(user=self.customer)
+        owned_hold = self.client.post(f"/api/seats/{owned_seat.id}/hold/")
+        self.client.force_authenticate(user=second_user)
+        foreign_hold = self.client.post(f"/api/seats/{foreign_seat.id}/hold/")
+        self.client.force_authenticate(user=self.customer)
+
+        foreign_response = self.client.post(
+            "/api/checkout/",
+            {"hold_ids": [owned_hold.data["id"], foreign_hold.data["id"]]},
+            format="json",
+        )
+
+        self.assertEqual(foreign_response.status_code, 404)
+        self.assertFalse(Order.objects.exists())
+        self.assertEqual(
+            InventoryHold.objects.get(id=owned_hold.data["id"]).status,
+            InventoryHold.Status.ACTIVE,
+        )
+
+        expired_seat = Seat.objects.create(
+            event=event,
+            level=Seat.Level.LOWER,
+            section="A",
+            row="01",
+            number=3,
+            price="500.00",
+        )
+        expired_hold = InventoryHold.objects.create(
+            user=self.customer,
+            seat=expired_seat,
+            price="500.00",
+            expires_at=timezone.now() - timedelta(seconds=1),
+        )
+        expired_response = self.client.post(
+            "/api/checkout/",
+            {"hold_ids": [expired_hold.id]},
+            format="json",
+        )
+
+        self.assertEqual(expired_response.status_code, 409)
+        self.assertEqual(
+            InventoryHold.objects.get(id=expired_hold.id).status,
+            InventoryHold.Status.EXPIRED,
+        )
+        self.assertFalse(Order.objects.exists())
+
     def test_seed_creates_section_inventory_and_is_idempotent(self):
         output = StringIO()
         call_command("seed", stdout=output)
@@ -481,3 +637,102 @@ class AdminDashboardApiTests(APITestCase):
         general_order = next(order for order in response.data if order["ticket_kind"] == "general")
         self.assertEqual(general_order["event_title"], "Comedy night")
         self.assertEqual(general_order["ticket_name"], "Standard")
+
+    def test_staff_can_check_in_a_ticket_only_once(self):
+        event = Event.objects.create(
+            title="Check-in show",
+            starts_at=timezone.now(),
+            seating_mode=Event.SeatingMode.GENERAL,
+            status=Event.Status.PUBLISHED,
+        )
+        ticket_type = TicketType.objects.create(
+            event=event,
+            name="Standard",
+            price="300.00",
+            capacity=20,
+        )
+        order = Order.objects.create(
+            user=self.customer,
+            ticket_type=ticket_type,
+            price="300.00",
+        )
+        self.client.force_authenticate(user=self.staff)
+        payload = {
+            "ticket_code": str(order.ticket_code),
+            "event_id": event.id,
+        }
+
+        first_response = self.client.post(
+            "/api/admin/check-in/",
+            payload,
+            format="json",
+        )
+
+        self.assertEqual(first_response.status_code, 200, first_response.data)
+        self.assertEqual(first_response.data["status"], "checked_in")
+        self.assertEqual(first_response.data["attendee"], self.customer.username)
+        self.assertEqual(first_response.data["ticket"]["event_title"], event.title)
+        order.refresh_from_db()
+        first_check_in = order.checked_in_at
+        self.assertIsNotNone(first_check_in)
+
+        repeat_response = self.client.post(
+            "/api/admin/check-in/",
+            payload,
+            format="json",
+        )
+
+        self.assertEqual(repeat_response.status_code, 409)
+        self.assertEqual(repeat_response.data["checked_in_at"], first_check_in)
+        order.refresh_from_db()
+        self.assertEqual(order.checked_in_at, first_check_in)
+
+    def test_check_in_requires_staff_and_matching_event(self):
+        event = Event.objects.create(
+            title="Check-in validation show",
+            starts_at=timezone.now(),
+            seating_mode=Event.SeatingMode.GENERAL,
+            status=Event.Status.PUBLISHED,
+        )
+        other_event = Event.objects.create(
+            title="Different show",
+            starts_at=timezone.now(),
+            seating_mode=Event.SeatingMode.GENERAL,
+            status=Event.Status.PUBLISHED,
+        )
+        ticket_type = TicketType.objects.create(
+            event=event,
+            name="Standard",
+            price="300.00",
+            capacity=20,
+        )
+        order = Order.objects.create(
+            user=self.customer,
+            ticket_type=ticket_type,
+            price="300.00",
+        )
+        payload = {
+            "ticket_code": str(order.ticket_code),
+            "event_id": event.id,
+        }
+        self.client.force_authenticate(user=self.customer)
+
+        forbidden_response = self.client.post(
+            "/api/admin/check-in/",
+            payload,
+            format="json",
+        )
+
+        self.assertEqual(forbidden_response.status_code, 403)
+
+        self.client.force_authenticate(user=self.staff)
+        payload["event_id"] = other_event.id
+        mismatched_event_response = self.client.post(
+            "/api/admin/check-in/",
+            payload,
+            format="json",
+        )
+
+        self.assertEqual(mismatched_event_response.status_code, 404)
+        order.refresh_from_db()
+        self.assertIsNone(order.checked_in_at)

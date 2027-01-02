@@ -1,10 +1,12 @@
-import { CircleUserRound, Menu, Ticket, X } from 'lucide-react'
+import { CheckCircle2, CircleUserRound, Menu, ShoppingCart, Ticket, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useCart } from '../context/CartContext.jsx'
 
 export default function SiteLayout() {
   const { isAuthenticated, isStaff, signOut } = useAuth()
+  const { cartCount, countError, notification } = useCart()
   const [menuOpen, setMenuOpen] = useState(false)
 
   function closeMenu() {
@@ -37,13 +39,25 @@ export default function SiteLayout() {
           <NavLink end to="/" onClick={closeMenu}>Discover</NavLink>
           {isAuthenticated ? (
             <>
-              <NavLink to="/cart" onClick={closeMenu}>Cart</NavLink>
+              <NavLink
+                className="nav-cart"
+                to="/cart"
+                onClick={closeMenu}
+                aria-label={countError ? 'Cart count unavailable' : `Cart, ${cartCount} ${cartCount === 1 ? 'ticket' : 'tickets'}`}
+                title={countError || `Cart, ${cartCount} ${cartCount === 1 ? 'ticket' : 'tickets'}`}
+              >
+                <ShoppingCart size={20} aria-hidden="true" />
+                {cartCount > 0 && (
+                  <span className="cart-count-badge" aria-hidden="true">
+                    {cartCount > 99 ? '99+' : cartCount}
+                  </span>
+                )}
+              </NavLink>
               <NavLink to="/tickets" onClick={closeMenu}>My tickets</NavLink>
             </>
           ) : (
             <NavLink to="/login" onClick={closeMenu}>Sign in</NavLink>
           )}
-          {isStaff && <NavLink to="/admin" onClick={closeMenu}>Admin</NavLink>}
           <Link className="nav-account" to={isStaff ? '/admin' : isAuthenticated ? '/tickets' : '/login'} onClick={closeMenu}>
             <CircleUserRound size={18} />
             <span>{isAuthenticated ? 'Your account' : 'Join / Sign in'}</span>
@@ -62,6 +76,13 @@ export default function SiteLayout() {
           )}
         </nav>
       </header>
+      {notification && (
+        <div className="cart-toast" role="status" aria-live="polite">
+          <CheckCircle2 size={18} />
+          <span>{notification}</span>
+          <Link to="/cart" onClick={closeMenu}>View cart</Link>
+        </div>
+      )}
       <main><Outlet /></main>
       <footer className="site-footer">
         <Link className="footer-brand" to="/"><Ticket size={17} /> tickhub</Link>

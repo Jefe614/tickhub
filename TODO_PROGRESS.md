@@ -11,26 +11,29 @@ This file tracks implementation and learning milestones. "Implemented" does not 
 - [x] Customer event discovery, event detail, ticket list, and event-type-aware ticket display.
 - [x] Temporary inventory-hold model and APIs for seats and general-admission quantities.
 - [x] Cart API, hold release, expiry-aware availability, and a customer cart page with countdown.
+- [x] Checkout endpoint atomically validates selected holds, creates orders from snapshotted prices, and confirms holds.
+- [x] Checkout retry returns the existing orders instead of creating duplicates.
+- [x] Cart checkout confirmation and order-success state; payment is not processed.
+- [x] Per-order unique ticket codes, QR display on My Tickets, and staff check-in with duplicate-scan protection.
 
-## Current step: validate inventory holds and cart
+## Verified checkout milestones
 
-- [ ] Apply outstanding migrations with `docker compose exec -e POSTGRES_HOST=db web python manage.py migrate`.
-- [ ] Run `docker compose exec -e POSTGRES_HOST=db web python manage.py test ticketing --keepdb`.
-- [ ] Run frontend lint and production build.
-- [ ] Manually test seat and GA reservations as two different users; confirm the second user cannot take held inventory.
-- [ ] Confirm expired holds leave inventory available and the cart refreshes to remove expired items.
+- [x] Apply outstanding migrations.
+- [x] Run ticketing tests and frontend lint/build.
+- [x] Confirm reserved-seat and GA checkout and view purchased tickets.
+- [x] Test expired holds, competing buyers, and checkout retry behavior.
 
-## Next: checkout confirmation
+## Current step: validate ticket check-in
 
-- [ ] Add a checkout endpoint that accepts the current user's active hold IDs.
-- [ ] In one database transaction, revalidate holds, create orders from the captured prices, and mark holds confirmed.
-- [ ] Reject expired, released, or another user's holds; avoid creating partial orders.
-- [ ] Add API tests for successful checkout, expired holds, duplicate requests, and competing buyers.
-- [ ] Replace the cart's checkout placeholder with confirmation and show purchased tickets.
+- [ ] Apply the ticket-code and check-in migration.
+- [ ] Run ticketing tests and frontend lint/build.
+- [ ] Confirm My Tickets shows a QR code for both reserved and general-admission orders.
+- [ ] Scan a valid ticket for the selected event and verify a second scan is rejected.
+- [ ] Confirm a staff account can check in tickets but a customer cannot.
 
 ## Later
 
-- [ ] Add payment-provider integration after checkout and inventory confirmation are reliable.
+- [ ] Integrate a payment provider; current checkout only confirms orders and does not collect money.
 - [ ] Add an automated cleanup task for expired hold records if retention volume requires it.
 - [ ] Add production media storage, deployment configuration, and operational monitoring.
 - [ ] Run Locust against isolated test inventory and record throughput and oversell results.

@@ -96,6 +96,23 @@ class HoldRequestSerializer(serializers.Serializer):
     quantity = serializers.IntegerField(min_value=1, max_value=100, default=1)
 
 
+class CheckoutSerializer(serializers.Serializer):
+    hold_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1),
+        allow_empty=False,
+    )
+
+    def validate_hold_ids(self, hold_ids):
+        if len(hold_ids) != len(set(hold_ids)):
+            raise serializers.ValidationError("Each reservation may only be checked out once.")
+        return hold_ids
+
+
+class TicketCheckInSerializer(serializers.Serializer):
+    ticket_code = serializers.UUIDField()
+    event_id = serializers.IntegerField(min_value=1)
+
+
 class AdminEventCreateSerializer(serializers.ModelSerializer):
     reserved_sections = ReservedSectionSerializer(many=True, required=False, write_only=True)
     stadium_layout = StadiumLayoutSerializer(required=False, write_only=True)

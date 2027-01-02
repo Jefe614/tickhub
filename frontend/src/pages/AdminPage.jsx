@@ -11,6 +11,7 @@ import {
   Menu,
   Pencil,
   Plus,
+  QrCode,
   RefreshCw,
   Search,
   TicketCheck,
@@ -19,11 +20,13 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api.js'
 import { useAuth } from '../context/AuthContext.jsx'
+import AdminCheckInPanel from '../components/AdminCheckInPanel.jsx'
 
 const navigation = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'events', label: 'Events', icon: CalendarDays },
   { id: 'orders', label: 'Orders', icon: ClipboardList },
+  { id: 'check-in', label: 'Check-in', icon: QrCode },
 ]
 
 function emptyEvent() {
@@ -433,7 +436,9 @@ export default function AdminPage() {
     ? 'Here’s what’s happening across your events.'
     : activeTab === 'events'
       ? 'Create events for any category and manage their inventory.'
-      : 'Track every ticket order across your events.'
+      : activeTab === 'orders'
+        ? 'Track every ticket order across your events.'
+        : 'Scan and validate tickets at the event entrance.'
 
   return (
     <div className="admin-console">
@@ -469,8 +474,10 @@ export default function AdminPage() {
           <button className="admin-menu-toggle" type="button" aria-label="Open navigation" onClick={() => setSidebarOpen(true)}><Menu size={19} /></button>
           <div className="admin-breadcrumb"><span>Workspace</span><span>/</span><strong>{pageTitle}</strong></div>
           <div className="admin-topbar-right">
-            <label className="admin-search"><Search size={16} /><input type="search" placeholder={activeTab === 'orders' ? 'Search orders' : 'Search events'} aria-label={activeTab === 'orders' ? 'Search orders' : 'Search events'} value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-            <span className="admin-topbar-divider" />
+            {activeTab !== 'check-in' && (
+              <label className="admin-search"><Search size={16} /><input type="search" placeholder={activeTab === 'orders' ? 'Search orders' : 'Search events'} aria-label={activeTab === 'orders' ? 'Search orders' : 'Search events'} value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+            )}
+            {activeTab !== 'check-in' && <span className="admin-topbar-divider" />}
             <span className="admin-topbar-date"><Clock3 size={15} />{new Date().toLocaleDateString('en-KE', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
           </div>
         </header>
@@ -480,17 +487,17 @@ export default function AdminPage() {
             <div><span className="admin-eyebrow">YOUR EVENT BUSINESS</span><h1>{activeTab === 'overview' ? `Welcome back, ${user?.username || 'Admin'}` : pageTitle}</h1><p>{pageDescription}</p></div>
             <div className="admin-heading-actions">
               <button className="admin-refresh-button" type="button" aria-label="Refresh dashboard" onClick={refreshDashboard} disabled={loading}><RefreshCw size={16} className={loading ? 'is-spinning' : ''} /></button>
-              {activeTab !== 'orders' && <button className="admin-primary-button" type="button" onClick={startCreate}><Plus size={17} />Create event</button>}
+              {!['orders', 'check-in'].includes(activeTab) && <button className="admin-primary-button" type="button" onClick={startCreate}><Plus size={17} />Create event</button>}
             </div>
           </div>
           {notice && <div className="admin-toast" role="status"><Check size={16} />{notice}<button type="button" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={15} /></button></div>}
           {loadError && <div className="admin-alert" role="alert"><span>{loadError}</span><button type="button" onClick={refreshDashboard}><RefreshCw size={15} /> Retry</button></div>}
 
-          <section className="admin-stat-grid" aria-label="Event statistics">
+          {activeTab !== 'check-in' && <section className="admin-stat-grid" aria-label="Event statistics">
             <article className="admin-stat-card"><div className="admin-stat-top"><span className="admin-stat-icon icon-green"><CalendarDays size={19} /></span><span className="admin-stat-label">Total events</span></div><strong className="admin-stat-value">{loading ? '—' : events.length}</strong><span className="admin-stat-foot">Events in your workspace</span></article>
             <article className="admin-stat-card"><div className="admin-stat-top"><span className="admin-stat-icon icon-lime"><Clock3 size={19} /></span><span className="admin-stat-label">Published</span></div><strong className="admin-stat-value">{loading ? '—' : publishedEvents.length}</strong><span className="admin-stat-foot">Visible on the site</span></article>
             <article className="admin-stat-card"><div className="admin-stat-top"><span className="admin-stat-icon icon-peach"><TicketCheck size={19} /></span><span className="admin-stat-label">Ticket orders</span></div><strong className="admin-stat-value">{loading ? '—' : orders.length}</strong><span className="admin-stat-foot">Orders across all events</span></article>
-          </section>
+          </section>}
 
           {activeTab === 'overview' && (
             <section className="admin-overview-grid">
@@ -519,6 +526,7 @@ export default function AdminPage() {
 
           {activeTab === 'events' && <section className="admin-panel admin-list-panel"><div className="admin-panel-heading"><div><h2>All events <span className="admin-heading-count">{events.length}</span></h2><p>Manage events, inventory, and publication status.</p></div></div>{loading ? <div className="admin-panel-loading">Loading events...</div> : <EventRows events={filteredEvents} orders={orders} onEdit={startEdit} search={search} />}</section>}
           {activeTab === 'orders' && <section className="admin-panel admin-list-panel"><div className="admin-panel-heading"><div><h2>All orders <span className="admin-heading-count">{orders.length}</span></h2><p>Ticket sales across every event.</p></div></div>{loading ? <div className="admin-panel-loading">Loading orders...</div> : <OrderRows orders={filteredOrders} search={search} />}</section>}
+          {activeTab === 'check-in' && <AdminCheckInPanel events={events} loading={loading} />}
           <footer className="admin-footer"><span>TickHub Operations</span><span>Make the moment.</span></footer>
         </main>
       </div>

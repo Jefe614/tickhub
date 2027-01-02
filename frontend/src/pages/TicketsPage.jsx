@@ -1,4 +1,5 @@
 import { ArrowRight, CalendarDays, Ticket } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -68,8 +69,14 @@ export default function TicketsPage() {
                 <span className="eyebrow">TICKETHUB · {order.category || 'EVENT'} PASS</span>
                 <h2>{order.event_title}</h2>
                 <span className="ticket-number">Ticket #{String(order.id).padStart(5, '0')}</span>
+                <span className={`ticket-checkin-status${order.checked_in_at ? ' is-used' : ''}`}>
+                  {order.checked_in_at ? 'Already checked in' : 'Ready for entry'}
+                </span>
               </div>
               <div className="ticket-card-stub">
+                <div className="ticket-qr">
+                  <QRCodeSVG value={order.ticket_code} size={88} level="M" title={`Entry QR code for ${order.event_title}`} />
+                </div>
                 <Ticket size={22} />
                 <span>{order.ticket_kind === 'reserved' ? 'RESERVED SEAT' : 'TICKET TYPE'}</span>
                 <strong>{order.ticket_kind === 'reserved' ? `${order.section} · ${order.row}-${order.number}` : order.ticket_name}</strong>
